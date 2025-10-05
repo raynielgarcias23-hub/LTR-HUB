@@ -1,0 +1,817 @@
+-- 🌩 LTR HUB 🌩  |  99 Noches en el Bosque
+-- Combined full script (Design + Main + Combat + Player)
+-- Compatible con: Delta / KRNL / Synapse (test on executor)
+
+-- Destroy previous
+if game.CoreGui:FindFirstChild("LTRHub") then
+    game.CoreGui:FindFirstChild("LTRHub"):Destroy()
+end
+
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+local LocalPlayer = Players.LocalPlayer
+local CoreGui = game:GetService("CoreGui")
+local workspace = workspace
+
+local function safeWait()
+    if RunService.Heartbeat:Wait then
+        RunService.Heartbeat:Wait()
+    else
+        task.wait()
+    end
+end
+
+-- Create UI
+local LTR = Instance.new("ScreenGui", CoreGui)
+LTR.Name = "LTRHub"
+LTR.ResetOnSpawn = false
+
+local MainFrame = Instance.new("Frame", LTR)
+MainFrame.Name = "MainFrame"
+MainFrame.Size = UDim2.new(0, 480, 0, 420)
+MainFrame.Position = UDim2.new(0.5, -240, 0.5, -210)
+MainFrame.BackgroundColor3 = Color3.fromRGB(0,0,0)
+MainFrame.BorderSizePixel = 0
+MainFrame.ClipsDescendants = true
+MainFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+
+-- Rainbow border
+local Rainbow = Instance.new("UIStroke", MainFrame)
+Rainbow.Thickness = 2
+Rainbow.Name = "RainbowBorder"
+
+task.spawn(function()
+    while true do
+        for h = 0, 1, 0.006 do
+            Rainbow.Color = Color3.fromHSV(h, 1, 1)
+            task.wait(0.02)
+        end
+    end
+end)
+
+-- Title
+local Title = Instance.new("TextLabel", MainFrame)
+Title.Size = UDim2.new(1,0,0,36)
+Title.Position = UDim2.new(0,0,0,0)
+Title.BackgroundTransparency = 1
+Title.Text = "🌩 LTR HUB 🌩  |  99 Noches en el Bosque"
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 18
+Title.TextColor3 = Color3.new(1,1,1)
+Title.TextXAlignment = Enum.TextXAlignment.Left
+Title.Padding = Enum.Padding.Left
+
+-- Minimize button
+local Minimize = Instance.new("TextButton", MainFrame)
+Minimize.Size = UDim2.new(0,34,0,34)
+Minimize.Position = UDim2.new(1,-40,0,1)
+Minimize.BackgroundTransparency = 1
+Minimize.Text = "–"
+Minimize.TextSize = 26
+Minimize.TextColor3 = Color3.new(1,1,1)
+
+-- Sidebar tabs
+local Tabs = Instance.new("Frame", MainFrame)
+Tabs.Size = UDim2.new(0,100,1,-36)
+Tabs.Position = UDim2.new(0,0,0,36)
+Tabs.BackgroundColor3 = Color3.fromRGB(15,15,15)
+
+local function CreateTabButton(parent, text)
+    local btn = Instance.new("TextButton", parent)
+    btn.Size = UDim2.new(1,0,0,40)
+    btn.BackgroundColor3 = Color3.fromRGB(20,20,20)
+    btn.Text = text
+    btn.Font = Enum.Font.GothamBold
+    btn.TextSize = 14
+    btn.TextColor3 = Color3.new(1,1,1)
+    btn.AutoButtonColor = false
+    btn.MouseEnter:Connect(function()
+        TweenService:Create(btn, TweenInfo.new(0.12), {BackgroundColor3 = Color3.fromRGB(35,35,35)}):Play()
+    end)
+    btn.MouseLeave:Connect(function()
+        TweenService:Create(btn, TweenInfo.new(0.12), {BackgroundColor3 = Color3.fromRGB(20,20,20)}):Play()
+    end)
+    return btn
+end
+
+local MainTabBtn = CreateTabButton(Tabs, "🎮 Main")
+local CombatTabBtn = CreateTabButton(Tabs, "⚔️ Combat")
+local PlayerTabBtn = CreateTabButton(Tabs, "🙍‍♂️ Player")
+
+-- Pages container
+local Pages = Instance.new("Frame", MainFrame)
+Pages.Size = UDim2.new(1, -100, 1, -36)
+Pages.Position = UDim2.new(0,100,0,36)
+Pages.BackgroundTransparency = 1
+
+local function CreatePage(name)
+    local p = Instance.new("Frame", Pages)
+    p.Name = name
+    p.Size = UDim2.new(1,0,1,0)
+    p.BackgroundTransparency = 1
+    p.Visible = false
+    return p
+end
+
+local PageMain = CreatePage("Main")
+local PageCombat = CreatePage("Combat")
+local PagePlayer = CreatePage("Player")
+
+local function ShowPage(page)
+    for _,v in pairs(Pages:GetChildren()) do v.Visible = false end
+    page.Visible = true
+end
+
+MainTabBtn.MouseButton1Click:Connect(function() ShowPage(PageMain) end)
+CombatTabBtn.MouseButton1Click:Connect(function() ShowPage(PageCombat) end)
+PlayerTabBtn.MouseButton1Click:Connect(function() ShowPage(PagePlayer) end)
+ShowPage(PageMain)
+
+-- Floating ball (minimized)
+local Ball = Instance.new("TextButton", LTR)
+Ball.Size = UDim2.new(0,80,0,80)
+Ball.Position = UDim2.new(0.5, -40, 0.85, 0)
+Ball.Text = "LTR"
+Ball.Font = Enum.Font.GothamBold
+Ball.TextSize = 18
+Ball.BackgroundColor3 = Color3.fromRGB(0,0,0)
+Ball.TextColor3 = Color3.new(1,1,1)
+Ball.Visible = false
+
+local BallStroke = Instance.new("UIStroke", Ball)
+BallStroke.Thickness = 2
+task.spawn(function()
+    while true do
+        for h=0,1,0.006 do
+            BallStroke.Color = Color3.fromHSV(h,1,1)
+            task.wait(0.02)
+        end
+    end
+end)
+
+Minimize.MouseButton1Click:Connect(function()
+    MainFrame.Visible = false
+    Ball.Visible = true
+end)
+Ball.MouseButton1Click:Connect(function()
+    Ball.Visible = false
+    MainFrame.Visible = true
+end)
+
+-- Helper: Create labeled frame row
+local function newRow(parent, y)
+    local frame = Instance.new("Frame", parent)
+    frame.Size = UDim2.new(1, -20, 0, 36)
+    frame.Position = UDim2.new(0,10,0,y)
+    frame.BackgroundTransparency = 1
+
+    local label = Instance.new("TextLabel", frame)
+    label.Size = UDim2.new(0.5,0,1,0)
+    label.BackgroundTransparency = 1
+    label.Font = Enum.Font.GothamBold
+    label.TextSize = 14
+    label.TextColor3 = Color3.new(1,1,1)
+    label.TextXAlignment = Enum.TextXAlignment.Left
+
+    local right = Instance.new("Frame", frame)
+    right.Size = UDim2.new(0.5,0,1,0)
+    right.Position = UDim2.new(0.5,0,0,0)
+    right.BackgroundTransparency = 1
+
+    return frame, label, right
+end
+
+-- ---------- MAIN PAGE FUNCTIONS ----------
+do
+    -- Farm Tree block
+    local block, label = newRow(PageMain, 8)
+    label.Text = "🌲 Farm Tree"
+    local farmToggle = Instance.new("TextButton", block)
+    farmToggle.Size = UDim2.new(0.28,0,0.75,0)
+    farmToggle.Position = UDim2.new(0.72,0,0.12,0)
+    farmToggle.Text = "OFF"
+    farmToggle.Font = Enum.Font.GothamBold
+    farmToggle.TextSize = 14
+    farmToggle.BackgroundColor3 = Color3.fromRGB(120,0,0)
+    local rangeBox = Instance.new("TextBox", block)
+    rangeBox.Size = UDim2.new(0.4,0,0.6,0)
+    rangeBox.Position = UDim2.new(0.28,0,0.2,0)
+    rangeBox.PlaceholderText = "Alcance (ej: 20)"
+    rangeBox.BackgroundColor3 = Color3.fromRGB(30,30,30)
+    rangeBox.TextColor3 = Color3.new(1,1,1)
+
+    farmToggle.MouseButton1Click:Connect(function()
+        if farmToggle.Text == "OFF" then
+            farmToggle.Text = "ON"
+            farmToggle.BackgroundColor3 = Color3.fromRGB(0,150,0)
+        else
+            farmToggle.Text = "OFF"
+            farmToggle.BackgroundColor3 = Color3.fromRGB(120,0,0)
+        end
+    end)
+
+    -- Items TP block
+    local block2 = Instance.new("Frame", PageMain)
+    block2.Size = UDim2.new(1,-20,0,120)
+    block2.Position = UDim2.new(0,10,0,60)
+    block2.BackgroundTransparency = 0.15
+    block2.BackgroundColor3 = Color3.fromRGB(20,20,20)
+
+    local itLabel = Instance.new("TextLabel", block2)
+    itLabel.Size = UDim2.new(1,0,0,24)
+    itLabel.Position = UDim2.new(0,0,0,0)
+    itLabel.BackgroundTransparency = 1
+    itLabel.Text = "🎁 Items TP"
+    itLabel.Font = Enum.Font.GothamBold
+    itLabel.TextSize = 15
+    itLabel.TextColor3 = Color3.new(1,1,1)
+
+    local ItemsList = Instance.new("ScrollingFrame", block2)
+    ItemsList.Size = UDim2.new(1,-20,0,64)
+    ItemsList.Position = UDim2.new(0,10,0,28)
+    ItemsList.CanvasSize = UDim2.new(0,0,0,0)
+    ItemsList.ScrollBarThickness = 6
+    ItemsList.BackgroundTransparency = 1
+
+    local tpItemBtn = Instance.new("TextButton", block2)
+    tpItemBtn.Size = UDim2.new(0.6,0,0,26)
+    tpItemBtn.Position = UDim2.new(0.2,0,0,94)
+    tpItemBtn.Text = "Teletransportar Item Seleccionado"
+    tpItemBtn.Font = Enum.Font.GothamBold
+    tpItemBtn.TextSize = 13
+    tpItemBtn.BackgroundColor3 = Color3.fromRGB(35,35,35)
+    tpItemBtn.TextColor3 = Color3.new(1,1,1)
+
+    local selectedItemName = nil
+    local function refreshItems()
+        for _,c in pairs(ItemsList:GetChildren()) do if c:IsA("TextButton") then c:Destroy() end end
+        local y = 0
+        for _,obj in pairs(workspace:GetDescendants()) do
+            if obj:IsA("BasePart") and obj.Parent and obj.Parent.Name and tostring(obj.Parent.Name) ~= "" then
+                -- heuristic: items often named "Item" or have Tool objects; include Tools in workspace
+                if obj.Parent:IsA("Tool") or obj.Name:lower():find("item") or obj.Parent.Name:lower():find("item") then
+                    local b = Instance.new("TextButton", ItemsList)
+                    b.Size = UDim2.new(1,-10,0,22)
+                    b.Position = UDim2.new(0,5,0,y)
+                    b.Text = obj.Parent.Name or obj.Name
+                    b.Font = Enum.Font.Gotham
+                    b.TextSize = 13
+                    b.BackgroundColor3 = Color3.fromRGB(30,30,30)
+                    b.TextColor3 = Color3.new(1,1,1)
+                    b.MouseButton1Click:Connect(function()
+                        selectedItemName = b.Text
+                        for _,sib in pairs(ItemsList:GetChildren()) do if sib:IsA("TextButton") then sib.BackgroundColor3 = Color3.fromRGB(30,30,30) end end
+                        b.BackgroundColor3 = Color3.fromRGB(50,50,50)
+                    end)
+                    y = y + 26
+                end
+            end
+        end
+        ItemsList.CanvasSize = UDim2.new(0,0,0,math.max(0,y))
+    end
+
+    tpItemBtn.MouseButton1Click:Connect(function()
+        if not selectedItemName then
+            tpItemBtn.Text = "Selecciona un item"
+            task.wait(1)
+            tpItemBtn.Text = "Teletransportar Item Seleccionado"
+            return
+        end
+        local hrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+        if not hrp then return end
+        for _,obj in pairs(workspace:GetDescendants()) do
+            if obj:IsA("Tool") and obj.Name == selectedItemName then
+                if obj:FindFirstChild("Handle") then
+                    hrp.CFrame = obj.Handle.CFrame + Vector3.new(0,3,0)
+                    return
+                end
+            elseif obj.Parent and obj.Parent.Name == selectedItemName and obj:IsA("BasePart") then
+                hrp.CFrame = obj.CFrame + Vector3.new(0,3,0)
+                return
+            end
+        end
+        tpItemBtn.Text = "Item no encontrado"
+        task.wait(1)
+        tpItemBtn.Text = "Teletransportar Item Seleccionado"
+    end)
+
+    -- Teleport Camp (auto by night) with toggle
+    local campRow, campLabel = newRow(PageMain, 190)
+    campLabel.Text = "🔥 Teleport Camp (Auto Noche)"
+    local campToggle = Instance.new("TextButton", campRow)
+    campToggle.Size = UDim2.new(0.28,0,0.75,0)
+    campToggle.Position = UDim2.new(0.72,0,0.12,0)
+    campToggle.Text = "OFF"
+    campToggle.Font = Enum.Font.GothamBold
+    campToggle.TextSize = 14
+    campToggle.BackgroundColor3 = Color3.fromRGB(120,0,0)
+
+    campToggle.MouseButton1Click:Connect(function()
+        if campToggle.Text == "OFF" then
+            campToggle.Text = "ON"
+            campToggle.BackgroundColor3 = Color3.fromRGB(0,150,0)
+        else
+            campToggle.Text = "OFF"
+            campToggle.BackgroundColor3 = Color3.fromRGB(120,0,0)
+        end
+    end)
+
+    -- TP Comerciante
+    local comerRow, comerLabel = newRow(PageMain, 230)
+    comerLabel.Text = "🧭 TP Comerciante"
+    local tpComBtn = Instance.new("TextButton", comerRow)
+    tpComBtn.Size = UDim2.new(0.28,0,0.75,0)
+    tpComBtn.Position = UDim2.new(0.72,0,0.12,0)
+    tpComBtn.Text = "Teleportar"
+    tpComBtn.Font = Enum.Font.GothamBold
+    tpComBtn.TextSize = 14
+    tpComBtn.BackgroundColor3 = Color3.fromRGB(40,40,40)
+
+    tpComBtn.MouseButton1Click:Connect(function()
+        local hrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+        if not hrp then return end
+        local found = nil
+        for _,v in pairs(workspace:GetDescendants()) do
+            if v:IsA("Model") and v:FindFirstChild("HumanoidRootPart") then
+                local n = tostring(v.Name):lower()
+                if n:find("comerciante") or n:find("merchant") or n:find("trader") then
+                    found = v
+                    break
+                end
+            end
+        end
+        if found then
+            hrp.CFrame = found.HumanoidRootPart.CFrame + Vector3.new(0,3,0)
+        else
+            tpComBtn.Text = "❌ No encontrado"
+            task.wait(1)
+            tpComBtn.Text = "Teleportar"
+        end
+    end)
+
+    -- periodic refresh for items (simple)
+    task.spawn(function()
+        while task.wait(5) do
+            if PageMain.Visible then
+                pcall(refreshItems)
+            end
+        end
+    end)
+
+    -- Farm Tree worker (basic): find parts named "Tree" or "Trunk" or similar; swing click with range
+    task.spawn(function()
+        while true do
+            safeWait()
+            if farmToggle.Text == "ON" then
+                local range = tonumber(rangeBox.Text) or 20
+                local hrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+                if not hrp then goto cont end
+                for _,obj in pairs(workspace:GetDescendants()) do
+                    if obj:IsA("BasePart") and (obj.Name:lower():find("tree") or obj.Name:lower():find("trunk")) then
+                        local dist = (obj.Position - hrp.Position).Magnitude
+                        if dist <= range then
+                            -- try simulate tool use if player has axe tool
+                            local tool = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Tool")
+                            if tool and tool:FindFirstChild("Handle") then
+                                -- position near tree and click
+                                pcall(function()
+                                    hrp.CFrame = obj.CFrame + Vector3.new(0,3,0)
+                                    -- a safer approach: fire touch or click; here just move near so player can hit
+                                end)
+                            else
+                                -- move close so normal attack works
+                                pcall(function()
+                                    hrp.CFrame = obj.CFrame + Vector3.new(0,3,0)
+                                end)
+                            end
+                        end
+                    end
+                end
+            end
+            ::cont::
+        end
+    end)
+end
+
+-- ---------- COMBAT PAGE FUNCTIONS ----------
+do
+    -- Kill Aura
+    local kaRow, kaLabel = newRow(PageCombat, 8)
+    kaLabel.Text = "⚔️ Kill Aura"
+    local kaToggle = Instance.new("TextButton", kaRow)
+    kaToggle.Size = UDim2.new(0.28,0,0.75,0)
+    kaToggle.Position = UDim2.new(0.72,0,0.12,0)
+    kaToggle.Text = "OFF"
+    kaToggle.Font = Enum.Font.GothamBold
+    kaToggle.TextSize = 14
+    kaToggle.BackgroundColor3 = Color3.fromRGB(120,0,0)
+
+    kaToggle.MouseButton1Click:Connect(function()
+        if kaToggle.Text == "OFF" then
+            kaToggle.Text = "ON"
+            kaToggle.BackgroundColor3 = Color3.fromRGB(0,150,0)
+        else
+            kaToggle.Text = "OFF"
+            kaToggle.BackgroundColor3 = Color3.fromRGB(120,0,0)
+        end
+    end)
+
+    task.spawn(function()
+        while true do
+            safeWait()
+            if kaToggle.Text == "ON" then
+                local hrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+                if not hrp then goto cont2 end
+                for _,m in pairs(workspace:GetDescendants()) do
+                    if m:IsA("Model") and m:FindFirstChild("Humanoid") and m:FindFirstChild("HumanoidRootPart") then
+                        if m ~= LocalPlayer.Character then
+                            local dist = (m.HumanoidRootPart.Position - hrp.Position).Magnitude
+                            if dist <= 16 then
+                                -- try to damage by moving close and attacking (best-effort)
+                                pcall(function()
+                                    hrp.CFrame = m.HumanoidRootPart.CFrame + Vector3.new(0,3,0)
+                                    -- simulate click or activate tool
+                                    local tool = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Tool")
+                                    if tool and tool:FindFirstChild("Handle") then
+                                        tool:Activate()
+                                    end
+                                end)
+                            end
+                        end
+                    end
+                end
+            end
+            ::cont2::
+        end
+    end)
+
+    -- TP Chests (example listing)
+    local chestBlock = Instance.new("Frame", PageCombat)
+    chestBlock.Size = UDim2.new(1,-20,0,130)
+    chestBlock.Position = UDim2.new(0,10,0,56)
+    chestBlock.BackgroundTransparency = 0.15
+    chestBlock.BackgroundColor3 = Color3.fromRGB(20,20,20)
+
+    local chestLabel = Instance.new("TextLabel", chestBlock)
+    chestLabel.Size = UDim2.new(1,0,0,24)
+    chestLabel.Position = UDim2.new(0,0,0,0)
+    chestLabel.BackgroundTransparency = 1
+    chestLabel.Text = "💰 TP Chests"
+    chestLabel.Font = Enum.Font.GothamBold
+    chestLabel.TextSize = 15
+    chestLabel.TextColor3 = Color3.new(1,1,1)
+
+    local ChestList = Instance.new("ScrollingFrame", chestBlock)
+    ChestList.Size = UDim2.new(1,-20,0,80)
+    ChestList.Position = UDim2.new(0,10,0,30)
+    ChestList.BackgroundTransparency = 1
+    ChestList.ScrollBarThickness = 6
+
+    local function refreshChests()
+        for _,c in pairs(ChestList:GetChildren()) do if c:IsA("TextButton") then c:Destroy() end end
+        local y = 0
+        local idx = 1
+        for _,obj in pairs(workspace:GetDescendants()) do
+            if obj:IsA("Model") and (tostring(obj.Name):lower():find("chest") or tostring(obj.Name):lower():find("cofre")) and obj:FindFirstChild("HumanoidRootPart") or obj:IsA("BasePart") and tostring(obj.Name):lower():find("chest") then
+                local name = "Cofre "..idx
+                local btn = Instance.new("TextButton", ChestList)
+                btn.Size = UDim2.new(1,-10,0,22)
+                btn.Position = UDim2.new(0,5,0,y)
+                btn.Text = name
+                btn.Font = Enum.Font.Gotham
+                btn.TextSize = 13
+                btn.BackgroundColor3 = Color3.fromRGB(30,30,30)
+                btn.TextColor3 = Color3.new(1,1,1)
+                btn.MouseButton1Click:Connect(function()
+                    local hrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+                    if hrp then
+                        if obj:IsA("Model") and obj:FindFirstChild("HumanoidRootPart") then
+                            hrp.CFrame = obj.HumanoidRootPart.CFrame + Vector3.new(0,3,0)
+                        elseif obj:IsA("BasePart") then
+                            hrp.CFrame = obj.CFrame + Vector3.new(0,3,0)
+                        end
+                    end
+                end)
+                y = y + 26
+                idx = idx + 1
+            end
+        end
+        ChestList.CanvasSize = UDim2.new(0,0,0,math.max(0,y))
+    end
+
+    task.spawn(function()
+        while task.wait(6) do
+            refreshChests()
+        end
+    end)
+
+    -- TP Kids
+    local kidsBlock = Instance.new("Frame", PageCombat)
+    kidsBlock.Size = UDim2.new(1,-20,0,140)
+    kidsBlock.Position = UDim2.new(0,10,0,200)
+    kidsBlock.BackgroundTransparency = 0.15
+    kidsBlock.BackgroundColor3 = Color3.fromRGB(20,20,20)
+
+    local kidsLabel = Instance.new("TextLabel", kidsBlock)
+    kidsLabel.Size = UDim2.new(1,0,0,24)
+    kidsLabel.Position = UDim2.new(0,0,0,0)
+    kidsLabel.BackgroundTransparency = 1
+    kidsLabel.Text = "👶 TP Kids"
+    kidsLabel.Font = Enum.Font.GothamBold
+    kidsLabel.TextSize = 15
+    kidsLabel.TextColor3 = Color3.new(1,1,1)
+
+    local KidsList = Instance.new("ScrollingFrame", kidsBlock)
+    KidsList.Size = UDim2.new(1,-20,0,100)
+    KidsList.Position = UDim2.new(0,10,0,28)
+    KidsList.BackgroundTransparency = 1
+    KidsList.ScrollBarThickness = 6
+
+    local function refreshKids()
+        for _,c in pairs(KidsList:GetChildren()) do if c:IsA("TextButton") then c:Destroy() end end
+        local y=0
+        local idx=1
+        for _,obj in pairs(workspace:GetDescendants()) do
+            if obj:IsA("Model") and tostring(obj.Name):lower():find("child") or tostring(obj.Name):lower():find("kid") or tostring(obj.Name):lower():find("boy") or tostring(obj.Name):lower():find("girl") then
+                local btn = Instance.new("TextButton", KidsList)
+                btn.Size = UDim2.new(1,-10,0,22)
+                btn.Position = UDim2.new(0,5,0,y)
+                btn.Text = "Niño "..idx
+                btn.Font = Enum.Font.Gotham
+                btn.TextSize = 13
+                btn.BackgroundColor3 = Color3.fromRGB(30,30,30)
+                btn.TextColor3 = Color3.new(1,1,1)
+                btn.MouseButton1Click:Connect(function()
+                    local hrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+                    if hrp and obj:FindFirstChild("HumanoidRootPart") then
+                        hrp.CFrame = obj.HumanoidRootPart.CFrame + Vector3.new(0,3,0)
+                    end
+                end)
+                y = y + 26
+                idx = idx + 1
+            end
+        end
+        KidsList.CanvasSize = UDim2.new(0,0,0,math.max(0,y))
+    end
+
+    task.spawn(function()
+        while task.wait(6) do
+            refreshKids()
+        end
+    end)
+
+    -- TP Player (new combat function)
+    local tpPlayerBlock = Instance.new("Frame", PageCombat)
+    tpPlayerBlock.Size = UDim2.new(1,-20,0,140)
+    tpPlayerBlock.Position = UDim2.new(0,10,0,360)
+    tpPlayerBlock.BackgroundTransparency = 0.15
+    tpPlayerBlock.BackgroundColor3 = Color3.fromRGB(20,20,20)
+
+    local tpPlayerLabel = Instance.new("TextLabel", tpPlayerBlock)
+    tpPlayerLabel.Size = UDim2.new(1,0,0,24)
+    tpPlayerLabel.Position = UDim2.new(0,0,0,0)
+    tpPlayerLabel.BackgroundTransparency = 1
+    tpPlayerLabel.Text = "⚔️ TP Player"
+    tpPlayerLabel.Font = Enum.Font.GothamBold
+    tpPlayerLabel.TextSize = 15
+    tpPlayerLabel.TextColor3 = Color3.new(1,1,1)
+
+    local PlayerDropdown = Instance.new("TextButton", tpPlayerBlock)
+    PlayerDropdown.Size = UDim2.new(0.9,0,0,28)
+    PlayerDropdown.Position = UDim2.new(0.05,0,0,36)
+    PlayerDropdown.BackgroundColor3 = Color3.fromRGB(30,30,30)
+    PlayerDropdown.Text = "Seleccionar Jugador"
+    PlayerDropdown.Font = Enum.Font.Gotham
+    PlayerDropdown.TextSize = 13
+    PlayerDropdown.TextColor3 = Color3.new(1,1,1)
+
+    local PlayerListFrame = Instance.new("Frame", tpPlayerBlock)
+    PlayerListFrame.Size = UDim2.new(0.9,0,0,100)
+    PlayerListFrame.Position = UDim2.new(0.05,0,0,68)
+    PlayerListFrame.BackgroundColor3 = Color3.fromRGB(10,10,10)
+    PlayerListFrame.Visible = false
+    PlayerListFrame.ClipsDescendants = true
+
+    local UIListLayout = Instance.new("UIListLayout", PlayerListFrame)
+    UIListLayout.Padding = UDim.new(0,4)
+
+    local function RefreshPlayersList()
+        for _,c in pairs(PlayerListFrame:GetChildren()) do if c:IsA("TextButton") then c:Destroy() end end
+        for _,p in pairs(Players:GetPlayers()) do
+            if p ~= LocalPlayer then
+                local btn = Instance.new("TextButton", PlayerListFrame)
+                btn.Size = UDim2.new(1,-10,0,24)
+                btn.Position = UDim2.new(0,5,0,0)
+                btn.BackgroundColor3 = Color3.fromRGB(30,30,30)
+                btn.Text = p.Name
+                btn.Font = Enum.Font.Gotham
+                btn.TextSize = 13
+                btn.TextColor3 = Color3.new(1,1,1)
+                btn.MouseButton1Click:Connect(function()
+                    local hrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+                    local tgtHRP = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+                    if hrp and tgtHRP then
+                        hrp.CFrame = tgtHRP.CFrame + Vector3.new(0,3,0)
+                        PlayerDropdown.Text = "✅ "..p.Name
+                    else
+                        PlayerDropdown.Text = "❌ No disponible"
+                    end
+                    PlayerListFrame.Visible = false
+                end)
+            end
+        end
+    end
+
+    PlayerDropdown.MouseButton1Click:Connect(function()
+        PlayerListFrame.Visible = not PlayerListFrame.Visible
+        if PlayerListFrame.Visible then
+            RefreshPlayersList()
+        end
+    end)
+end
+
+-- ---------- PLAYER PAGE FUNCTIONS ----------
+do
+    local char = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+    local hum = char:FindFirstChildOfClass("Humanoid") or char:WaitForChild("Humanoid")
+
+    -- Speed
+    local speedRow, speedLabel = newRow(PagePlayer, 8)
+    speedLabel.Text = "🏃‍♂️ Speed"
+    local speedBox = Instance.new("TextBox", speedRow)
+    speedBox.Size = UDim2.new(0.42,0,0.7,0)
+    speedBox.Position = UDim2.new(0.52,0,0.12,0)
+    speedBox.PlaceholderText = "Velocidad (Ej: 16)"
+    speedBox.BackgroundColor3 = Color3.fromRGB(30,30,30)
+    speedBox.TextColor3 = Color3.new(1,1,1)
+    speedBox.FocusLost:Connect(function(enter)
+        if enter and tonumber(speedBox.Text) then
+            local new = tonumber(speedBox.Text)
+            pcall(function() (LocalPlayer.Character:FindFirstChildOfClass("Humanoid")).WalkSpeed = new end)
+        end
+    end)
+
+    -- Gravity
+    local gravRow, gravLabel = newRow(PagePlayer, 56)
+    gravLabel.Text = "🪶 Gravity"
+    local gravBox = Instance.new("TextBox", gravRow)
+    gravBox.Size = UDim2.new(0.42,0,0.7,0)
+    gravBox.Position = UDim2.new(0.52,0,0.12,0)
+    gravBox.PlaceholderText = "Gravedad (Ej: 0 - 200)"
+    gravBox.BackgroundColor3 = Color3.fromRGB(30,30,30)
+    gravBox.TextColor3 = Color3.new(1,1,1)
+    gravBox.FocusLost:Connect(function(enter)
+        if enter and tonumber(gravBox.Text) then
+            local new = tonumber(gravBox.Text)
+            pcall(function() workspace.Gravity = new end)
+        end
+    end)
+
+    -- Jump Power
+    local jumpRow, jumpLabel = newRow(PagePlayer, 104)
+    jumpLabel.Text = "🦘 Jump Power"
+    local jumpBox = Instance.new("TextBox", jumpRow)
+    jumpBox.Size = UDim2.new(0.42,0,0.7,0)
+    jumpBox.Position = UDim2.new(0.52,0,0.12,0)
+    jumpBox.PlaceholderText = "Salto (Ej: 50 - 200)"
+    jumpBox.BackgroundColor3 = Color3.fromRGB(30,30,30)
+    jumpBox.TextColor3 = Color3.new(1,1,1)
+    jumpBox.FocusLost:Connect(function(enter)
+        if enter and tonumber(jumpBox.Text) then
+            local new = tonumber(jumpBox.Text)
+            pcall(function() (LocalPlayer.Character:FindFirstChildOfClass("Humanoid")).JumpPower = new end)
+        end
+    end)
+
+    -- ESP Players
+    local espRow, espLabel = newRow(PagePlayer, 152)
+    espLabel.Text = "🔴 ESP Players"
+    local espToggle = Instance.new("TextButton", espRow)
+    espToggle.Size = UDim2.new(0.28,0,0.75,0)
+    espToggle.Position = UDim2.new(0.72,0,0.12,0)
+    espToggle.Text = "OFF"
+    espToggle.Font = Enum.Font.GothamBold
+    espToggle.TextSize = 14
+    espToggle.BackgroundColor3 = Color3.fromRGB(120,0,0)
+
+    espToggle.MouseButton1Click:Connect(function()
+        if espToggle.Text == "OFF" then
+            espToggle.Text = "ON"
+            espToggle.BackgroundColor3 = Color3.fromRGB(0,150,0)
+            for _,p in pairs(Players:GetPlayers()) do
+                if p ~= LocalPlayer and p.Character then
+                    if not p.Character:FindFirstChild("LTR_ESP") then
+                        local hl = Instance.new("Highlight", p.Character)
+                        hl.Name = "LTR_ESP"
+                        hl.FillTransparency = 1
+                        hl.OutlineColor = Color3.fromRGB(255,0,0)
+                    end
+                end
+            end
+        else
+            espToggle.Text = "OFF"
+            espToggle.BackgroundColor3 = Color3.fromRGB(120,0,0)
+            for _,p in pairs(Players:GetPlayers()) do
+                if p.Character and p.Character:FindFirstChild("LTR_ESP") then
+                    p.Character:FindFirstChild("LTR_ESP"):Destroy()
+                end
+            end
+        end
+    end)
+
+    -- Fly
+    local flyRow, flyLabel = newRow(PagePlayer, 200)
+    flyLabel.Text = "🕊 Fly"
+    local flyToggle = Instance.new("TextButton", flyRow)
+    flyToggle.Size = UDim2.new(0.28,0,0.75,0)
+    flyToggle.Position = UDim2.new(0.72,0,0.12,0)
+    flyToggle.Text = "OFF"
+    flyToggle.Font = Enum.Font.GothamBold
+    flyToggle.TextSize = 14
+    flyToggle.BackgroundColor3 = Color3.fromRGB(120,0,0)
+
+    local flying = false
+    local bv, bg
+
+    local function startFly()
+        local char = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+        local hrp = char:WaitForChild("HumanoidRootPart")
+        bv = Instance.new("BodyVelocity")
+        bg = Instance.new("BodyGyro")
+        bv.MaxForce = Vector3.new(5e4,5e4,5e4)
+        bg.MaxTorque = Vector3.new(5e4,5e4,5e4)
+        bv.Velocity = Vector3.new(0,0,0)
+        bv.Parent = hrp
+        bg.Parent = hrp
+    end
+    local function stopFly()
+        if bv then pcall(function() bv:Destroy() end) end
+        if bg then pcall(function() bg:Destroy() end) end
+    end
+
+    flyToggle.MouseButton1Click:Connect(function()
+        if flyToggle.Text == "OFF" then
+            flyToggle.Text = "ON"
+            flyToggle.BackgroundColor3 = Color3.fromRGB(0,150,0)
+            flying = true
+            startFly()
+        else
+            flyToggle.Text = "OFF"
+            flyToggle.BackgroundColor3 = Color3.fromRGB(120,0,0)
+            flying = false
+            stopFly()
+        end
+    end)
+
+    RunService.RenderStepped:Connect(function()
+        if flying and bv and bg and workspace.CurrentCamera then
+            local cam = workspace.CurrentCamera
+            local dir = cam.CFrame.LookVector
+            local speed = (LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid") and LocalPlayer.Character:FindFirstChildOfClass("Humanoid").WalkSpeed) or 16
+            bv.Velocity = dir * speed
+            bg.CFrame = cam.CFrame
+        end
+    end)
+
+    -- Noclip
+    local noclipRow, noclipLabel = newRow(PagePlayer, 248)
+    noclipLabel.Text = "💥 Noclip"
+    local noclipToggle = Instance.new("TextButton", noclipRow)
+    noclipToggle.Size = UDim2.new(0.28,0,0.75,0)
+    noclipToggle.Position = UDim2.new(0.72,0,0.12,0)
+    noclipToggle.Text = "OFF"
+    noclipToggle.Font = Enum.Font.GothamBold
+    noclipToggle.TextSize = 14
+    noclipToggle.BackgroundColor3 = Color3.fromRGB(120,0,0)
+
+    local noclipEnabled = false
+    noclipToggle.MouseButton1Click:Connect(function()
+        noclipEnabled = not noclipEnabled
+        if noclipEnabled then
+            noclipToggle.Text = "ON"
+            noclipToggle.BackgroundColor3 = Color3.fromRGB(0,150,0)
+        else
+            noclipToggle.Text = "OFF"
+            noclipToggle.BackgroundColor3 = Color3.fromRGB(120,0,0)
+        end
+    end)
+
+    RunService.Stepped:Connect(function()
+        if noclipEnabled and LocalPlayer.Character then
+            for _,part in pairs(LocalPlayer.Character:GetDescendants()) do
+                if part:IsA("BasePart") then
+                    part.CanCollide = false
+                end
+            end
+        end
+    end)
+end
+
+-- Cleanup on unload
+LTR.Destroying = LTR.Destroying or Instance.new("BindableEvent")
+LTR.Destroying.Event:Connect(function()
+    pcall(function() for _,v in pairs(Players:GetPlayers()) do if v.Character and v.Character:FindFirstChild("LTR_ESP") then v.Character:FindFirstChild("LTR_ESP"):Destroy() end end end)
+end)
+
+print("✅ LTR HUB cargado.")
